@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Statement Unlocker</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --fg:#e6e8ec; --muted:#9aa3b2;
+          --accent:#5b8cff; --ok:#3fb950; --warn:#d29922; --err:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+          padding:18px 20px; margin-bottom:18px; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.04em;
+             color:var(--muted); margin:0 0 14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  input, select { width:100%; padding:9px 10px; background:#0f1218; color:var(--fg);
+          border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  button { padding:9px 16px; border-radius:8px; border:1px solid var(--line);
+           background:#20242e; color:var(--fg); cursor:pointer; font-size:14px; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:hover { filter:brightness(1.1); }
+  .hint { color:var(--muted); font-size:12px; margin-top:8px; }
+  #dropzone { border:2px dashed var(--line); border-radius:12px; padding:38px 20px;
+              text-align:center; color:var(--muted); cursor:pointer; transition:.15s; }
+  #dropzone.hot { border-color:var(--accent); color:var(--fg); background:#141924; }
+  #dropzone b { color:var(--fg); }
+  #status { margin:14px 0 0; min-height:20px; font-size:14px; }
+  #status.ok { color:var(--ok); } #status.warn { color:var(--warn); }
+  #status.err { color:var(--err); }
+  #result { margin-top:14px; padding:14px; border:1px solid var(--ok);
+            border-radius:10px; background:#12251a; }
+  #result-pwd { font-family:ui-monospace,Menlo,monospace; font-size:18px;
+                color:#fff; user-select:all; }
+  #result .k { color:var(--muted); font-size:12px; }
+  #preview canvas { display:block; width:100%; margin-top:16px;
+                    border:1px solid var(--line); border-radius:8px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Statement Unlocker</h1>
+  <p class="sub">Open a password-protected Indian bank / card / CAS statement without
+     hunting through the instructions. Everything runs locally in your browser —
+     nothing is uploaded.</p>
+
+  <div class="card">
+    <h2>Vault &amp; profiles</h2>
+    <div class="row">
+      <input id="passphrase" type="password" placeholder="vault passphrase" style="max-width:220px;" />
+      <button id="unlock-vault" class="primary">Unlock / Create</button>
+      <button id="forget-vault" hidden>Delete vault</button>
+    </div>
+    <div id="profile-tools" class="row" hidden>
+      <div style="min-width:200px;">
+        <label>Active profile</label>
+        <select id="profile"></select>
+      </div>
+      <div style="min-width:200px;">
+        <label>Label (e.g. John, Peter)</label>
+        <input id="profile-label" placeholder="John_<bank_name>" />
+      </div>
+      <button id="save-profile">Save profile</button>
+      <button id="delete-profile">Delete profile</button>
+    </div>
+    <p id="vault-msg" class="hint"></p>
+    <p class="hint">One passphrase protects everything (AES-GCM, on this device only).
+       Each profile keeps its own attributes; learned formulas are stored per
+       profile + issuer — e.g. <code>john + Axis → …</code>.</p>
+  </div>
+
+  <div class="card">
+    <h2>Your details</h2>
+    <div class="grid">
+      <div><label>Full name (as on the account)</label><input id="name" placeholder="John Smith" /></div>
+      <div><label>Date of birth</label><input id="dob" type="date" /></div>
+      <div><label>PAN</label><input id="pan" placeholder="ABCDE1234F" /></div>
+      <div><label>Mobile</label><input id="mobile" placeholder="9876543210" /></div>
+      <div><label>Card last 4 (optional)</label><input id="cardLast4" placeholder="1234" /></div>
+      <div><label>Customer / CRN id (optional)</label><input id="customerId" /></div>
+      <div><label>Policy no. (optional)</label><input id="policyNo" /></div>
+      <div>
+        <label>Which issuer? (optional — speeds it up)</label>
+        <select id="issuer"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Open the statement</h2>
+    <div id="dropzone">
+      <b>Drag a PDF here</b> or click to choose the file you downloaded from Gmail.
+    </div>
+    <input id="file" type="file" accept="application/pdf" hidden />
+    <p id="status"></p>
+
+    <div id="result" hidden>
+      <div class="k">Password</div>
+      <div id="result-pwd"></div>
+      <div class="k" style="margin-top:8px;">Formula that worked</div>
+      <div id="result-formula"></div>
+    </div>
+
+    <div id="manual-box" class="row" hidden>
+      <input id="manual-pwd" type="text" placeholder="Enter the password yourself" style="max-width:280px;" />
+      <button id="manual-btn">Try it</button>
+      <input id="manual-pattern" type="text" placeholder="Or try pattern, e.g. {custId}{ddmm}" style="max-width:320px;" />
+      <button id="manual-pattern-btn">Build & try</button>
+      <button id="manual-pattern-save-btn">Save pattern</button>
+    </div>
+    <p id="manual-pattern-hint" class="hint" hidden>
+      Pattern tokens: <code>{name4U}</code>, <code>{first4U}</code>, <code>{ddmm}</code>, <code>{ddmmyyyy}</code>, <code>{panU}</code>, <code>{mobile4}</code>, <code>{card4}</code>, <code>{custId}</code>, <code>{policy}</code>. You can combine literals too, e.g. <code>POL-{policy}-{yy}</code>.
+    </p>
+
+    <div id="preview" hidden></div>
+  </div>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

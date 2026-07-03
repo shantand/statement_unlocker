@@ -1,0 +1,7 @@
+{
+  "name": "statement-unlocker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-only unlocker for password-protected Indian statement PDFs"
+}
